@@ -35,6 +35,9 @@ PRESETS = {
     "Otro (escribir la dirección)": {"url": "", "modelo": ""},
 }
 
+# Orden neutral: alfabético, y «Otro» al final
+PRESETS = dict(sorted(PRESETS.items(), key=lambda kv: (kv[0].startswith("Otro"), kv[0].lower())))
+
 
 def modelo_por_defecto(url):
     """Modelo de respaldo si el servicio no entrega su lista: el del preset que coincide con la direccion."""

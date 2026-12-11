@@ -67,12 +67,19 @@ def main():
     p.add_argument("--reinicio", action="store_true", help="uso interno: arranque tras reiniciar")
     p.add_argument("--gpu", action="store_true", help="prueba la tarjeta NVIDIA y dice si funciona")
     p.add_argument("--instalar-gpu", action="store_true", help="instala las librerías de NVIDIA (opcional, ~1.2 GB)")
+    p.add_argument("--quitar-pin", action="store_true", help="quita el PIN y vuelve al acceso solo desde este equipo")
     p.add_argument("--acceso-directo", action="store_true", help="crea el acceso directo del cuaderno")
     p.add_argument("--archivo", help="archivo de texto con un enlace por línea")
     a = p.parse_args()
 
     if a.instalar_gpu:
         _instalar_gpu()
+        return
+    if a.quitar_pin:
+        from . import seguridad
+        config.guardar_local({"pin": "", "acceso": "solo_pc"})
+        seguridad.cerrar_todas()
+        print("PIN quitado. El cuaderno quedó accesible solo desde este equipo. Reinícialo para aplicar el cambio.")
         return
     if a.acceso_directo:
         _acceso_directo()

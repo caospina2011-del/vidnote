@@ -6,7 +6,7 @@ Pegas el enlace (YouTube, Instagram, TikTok, Facebook y otros que entienda [yt-d
 
 - **Local y sin cuentas.** No hay registro, ni servidores, ni suscripciones. Tus notas son archivos tuyos.
 - **Gratis por defecto.** Sin IA no cuesta nada. La IA por API es opcional y la eliges tú.
-- **Se abre desde el celular.** Con un PIN, desde tu Wi-Fi o desde cualquier lugar con Tailscale.
+- **Se abre desde otros dispositivos.** Con un PIN, desde tu red local o por una red privada (VPN) que tú elijas.
 - **Temas visuales y colores a tu gusto.** Cuatro estilos, color de acento y color de fondo.
 
 > Idea y diseño: No one - CAOC. El código se escribió con ayuda de [Claude](https://claude.com) (Anthropic).
@@ -42,7 +42,7 @@ Pegas el enlace (YouTube, Instagram, TikTok, Facebook y otros que entienda [yt-d
 | 2 | Pasa el audio a texto, en tu equipo | faster-whisper |
 | 3 | Saca temas clave y las frases más importantes | YAKE + reglas propias |
 | 4 | Asigna una categoría por palabras clave (las editas tú) | `categorias.json` |
-| 5 | *(Opcional)* Pide notas más pulidas a una IA | API compatible con OpenAI |
+| 5 | *(Opcional)* Pide notas más pulidas a una IA | Cualquier servicio con API en formato OpenAI (el que usan casi todos), en la nube o local |
 | 6 | Guarda la nota y actualiza el índice | Markdown |
 
 > **Sin IA, la nota no está reescrita.** Es un resumen «recortado» (las frases más importantes del propio video) más palabras clave. Sirve para ubicar y reencontrar un video. Si quieres notas más pulidas, mira la sección de IA opcional.
@@ -100,8 +100,19 @@ Se procesan **de a un video**, en orden. Si cierras el programa con videos en co
 
 ## Qué puedes hacer
 
-- **Cuaderno:** tarjetas agrupadas por tema, mes, fuente, palabra clave o autor. Filtros por tema, orden, vista de tarjetas o lista, y un buscador sobre todo el texto.
-- **Cada nota:** léela, edítala, muévela de tema, descárgala (.md), imprímela o guárdala como PDF, o elimínala. Con IA configurada, el botón **Generar notas con IA** crea o rehace las notas pulidas.
+- **Cuaderno:** tarjetas agrupadas por tema, mes, fuente, palabra clave, autor, estado de lectura o tus etiquetas. Ocupa todo el ancho de la ventana. Filtros por tema, favoritas, estado y etiqueta; orden; vistas de **tarjetas**, **lista**, **tablero** y **mapa**; y un buscador sobre todo el texto (incluye tus comentarios y etiquetas).
+- **Cada nota:** léela, edítala, muévela de tema, descárgala (.md), imprímela o guárdala como PDF, o envíala a la papelera. Con IA configurada, **Generar notas con IA** crea o rehace las notas pulidas.
+- **Favoritas y estados:** marca con ⭐ lo importante y pasa cada nota por **Por leer → Leyendo → Revisada**.
+- **Tablero:** tres columnas (una por estado). Arrastra una tarjeta a otra columna para cambiar su estado. También puedes arrastrarla sobre un tema (arriba o en el encabezado de un grupo) para cambiarle el tema. En pantallas táctiles usa el botón de estado de la tarjeta.
+- **Mis comentarios y etiquetas:** cada nota tiene su espacio para anotar lo que piensas y para poner tus propias etiquetas.
+- **Unir notas:** pulsa **Seleccionar**, marca varias y pulsa **Unir**. Se crea una nota nueva con todo junto (comentarios y etiquetas incluidos). Los originales van a la papelera.
+- **Papelera:** al eliminar, la nota se guarda 30 días y puedes **Deshacer** al instante o restaurarla desde *Papelera*.
+- **Enlaces repetidos:** si pegas un video que ya está en el cuaderno, te avisa y tú decides si lo procesas de nuevo.
+- **Modo lectura:** texto grande, centrado y sin distracciones, con tamaño de letra ajustable.
+- **Notas relacionadas y mapa:** al abrir una nota ves otras con temas o etiquetas en común. La vista **Mapa** dibuja todas las notas conectadas entre sí por los temas que comparten; clic en un punto abre la nota.
+- **Resumen semanal:** arriba del cuaderno, cuántos videos guardaste en los últimos 7 días, el tema principal y cuánto tiempo de video fue.
+- **Avisos:** cuando termina un video, la pestaña cambia de título y, si lo permites, el navegador muestra una notificación.
+- **Atajos de teclado:** `/` buscar, `N` agregar videos, `F` favorita, `L` modo lectura, `?` ayuda, `Esc` cerrar.
 - **Temas:** edita las palabras que asocian cada categoría y pulsa **Guardar y reclasificar** (no toca las notas que moviste a mano).
 - **Exportar:** todo el cuaderno en un `.zip` de Markdown, o en un solo `.md`.
 - **Terminal (opcional):**
@@ -133,26 +144,29 @@ El acceso directo (o `vidnote`) arranca el cuaderno **sin ventana**. En la bande
 
 ## Abrirlo desde el celular
 
-Por defecto solo abre en el PC donde corre. Para usarlo desde otro dispositivo:
+Por defecto solo abre en el equipo donde corre. Para usarlo desde otro dispositivo:
 
-1. *Ajustes › Acceso:* pon un **PIN** (4 a 40 caracteres).
-2. En *Quién puede abrirlo* elige **Otros equipos de mi Wi-Fi** y guarda. El programa se reinicia solo.
-3. Debajo del selector aparece la dirección para el celular, por ejemplo `http://192.168.1.25:5055`.
-4. Ábrela en el celular, conectado a la misma red.
+1. *Ajustes › Acceso:* pon un **PIN** (mínimo 6 caracteres; mejor una frase larga).
+2. En *Quién puede abrirlo* elige **Otros equipos de mi red** y guarda. El programa se reinicia solo.
+3. Debajo del selector aparece la dirección para el otro dispositivo, por ejemplo `http://192.168.1.25:5055`.
+4. Ábrela desde un dispositivo conectado a la misma red.
 
-**Con Tailscale (recomendado):** si tienes [Tailscale](https://tailscale.com) en el PC y en el celular, *Ajustes* también muestra una dirección `http://100.x.x.x:5055` que funciona desde cualquier lugar y viaja **cifrada**, así que el PIN no queda expuesto.
+**Desde fuera de tu casa:** no abras el puerto del router a internet. Usa una **red privada (VPN)** que cifre el tráfico y conecte tus dispositivos, por ejemplo WireGuard, ZeroTier, Tailscale u otra que ya uses. Una vez que ambos equipos estén en esa red, abre `http://<dirección-del-PC-en-esa-red>:5055`. Si la IP de esa red está en el rango `100.64.0.0/10`, *Ajustes* también la muestra.
 
-**Si no abre desde el celular:**
+> La dirección `http://` de tu red local **no está cifrada**: el PIN y las notas viajan en claro por tu Wi-Fi. Úsala solo en una red de confianza. Dentro de una VPN el tráfico sí va cifrado.
 
-- Windows suele bloquear la conexión entrante. En una consola de PowerShell **como administrador**, esta regla abre solo el puerto del cuaderno y solo para direcciones de Tailscale:
+**Si no abre desde el otro dispositivo:**
+
+- Windows suele bloquear la conexión entrante. En una consola de PowerShell **como administrador**, esta regla abre solo el puerto del cuaderno y solo para tu red local:
 
   ```powershell
-  New-NetFirewallRule -DisplayName "Vidnote (solo Tailscale)" -Direction Inbound -Protocol TCP -LocalPort 5055 -RemoteAddress 100.64.0.0/10 -Action Allow -Profile Any
+  New-NetFirewallRule -DisplayName "Vidnote (red local)" -Direction Inbound -Protocol TCP -LocalPort 5055 -RemoteAddress LocalSubnet -Action Allow -Profile Any
   ```
 
-  Para Wi-Fi normal, cambia `-RemoteAddress 100.64.0.0/10` por `-RemoteAddress LocalSubnet`.
+  Si usas una VPN, cambia `LocalSubnet` por el rango de direcciones de esa VPN. Por ejemplo, Tailscale usa `100.64.0.0/10`; WireGuard y ZeroTier usan el rango que tú configuraste.
 - Si alguna vez rechazaste la ventana del firewall para Python, Windows creó una **regla de bloqueo** que gana sobre cualquier regla de permitir. Revísala en *Firewall de Windows con seguridad avanzada › Reglas de entrada* y desactiva las de `python.exe` / `pythonw.exe` bloqueadas.
 - Escribe el `http://` completo (no `https`).
+- Si olvidaste el PIN, en el PC ejecuta `vidnote --quitar-pin`.
 
 ---
 
@@ -179,7 +193,7 @@ En *Ajustes › Apariencia*:
 En *Ajustes › IA por API*:
 
 1. **Estado:** *Encendida*.
-2. **Servicio:** elige de la lista. Ya vienen cargados: Gemini, OpenAI, Claude, OpenRouter, Groq, Mistral, DeepSeek, xAI (Grok), Together AI, Fireworks AI, Cerebras, SambaNova, NVIDIA NIM, DeepInfra, Hugging Face, Ollama y LM Studio. Con **Otro** escribes la dirección de cualquier servicio compatible con la API de OpenAI.
+2. **Servicio:** elige de la lista (orden alfabético, ninguno viene preseleccionado). Hay servicios en la nube (Cerebras, Claude, DeepInfra, DeepSeek, Fireworks AI, Gemini, Groq, Hugging Face, Mistral, NVIDIA NIM, OpenAI, OpenRouter, SambaNova, Together AI, xAI) y locales (LM Studio, Ollama). Con **Otro** escribes la dirección de cualquier servicio que acepte el formato de API de OpenAI, que es el que usa la gran mayoría. No hay uno recomendado: compara precios, límites y políticas de datos.
 3. **Clave:** pégala (se explica abajo cómo se guarda).
 4. Pulsa **Probar conexión**: el cuaderno carga los modelos disponibles y elige uno razonable (rápido y económico). Puedes cambiarlo en la lista.
 
@@ -251,13 +265,13 @@ Tus ajustes personales van en `config.local.json` (no se sube a GitHub; solo pon
 | Datos | Todo queda en tu equipo. No hay cuentas ni servidor propio |
 | Salida a internet | Solo la descarga del audio y, si la activas, la IA |
 | Acceso | Por defecto solo desde el mismo PC. Por red exige PIN |
-| PIN | 4 a 40 caracteres; tras 5 intentos fallidos, bloqueo de 60 segundos |
-| Dirección permitida | Solo responde a su propia dirección (localhost, tu IP, Tailscale). Protege contra páginas maliciosas que intenten hablarle a tu PC (*DNS rebinding*) |
+| PIN | Mínimo 6 caracteres (rechaza 123456, repetidos y claves comunes). Se guarda con hash scrypt y sal, nunca en texto. Cada dispositivo recibe una sesión aleatoria de 30 días que puedes cerrar desde *Ajustes*. Tras 5 intentos fallidos, bloqueo que crece (1 min, 2, 4… hasta 1 h) y pausa general si hay un ataque repartido |
+| Dirección permitida | Solo responde a su propia dirección (localhost, tu IP, nombre del equipo, IP de tu VPN). Protege contra páginas maliciosas que intenten hablarle a tu PC (*DNS rebinding*) |
 | Acciones | Las que cambian algo exigen una cabecera interna (evita ataques desde otras páginas) |
 | Contenido | Las notas se muestran escapadas; no se cargan imágenes externas |
 | Clave de IA | Solo en `config.local.json`, nunca se muestra |
 
-**Importante:** el PIN viaja sin cifrar (HTTP) por tu Wi-Fi: úsalo solo en una red de confianza, o usa Tailscale, que cifra el tráfico. No expongas el puerto a internet.
+**Importante:** por tu red local el PIN viaja sin cifrar (HTTP): úsalo solo en una red de confianza, o entra a través de una VPN que cifre el tráfico. No expongas el puerto a internet. Si olvidas el PIN: `vidnote --quitar-pin` (solo funciona en el equipo donde corre).
 
 ---
 
@@ -304,7 +318,8 @@ vidnote/
     ├── categorias.py            Clasificación por palabras clave
     ├── ia.py                    IA por API (opcional)
     ├── pipeline.py              Une todos los pasos
-    ├── vidnote.py               Guardado de notas e índice
+    ├── cuaderno.py              Guardado de notas, índice, papelera, comentarios y unión
+    ├── seguridad.py             PIN (scrypt), sesiones y bloqueo por intentos
     ├── sistema.py               Segundo plano, reinicio y arranque con el equipo
     └── bandeja.py               Icono de la bandeja
 ```

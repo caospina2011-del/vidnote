@@ -7,8 +7,8 @@
   "resumen_frases_max": 10,
   "ia": {
     "modo": "ninguna",
-    "url": "https://api.openai.com/v1",
-    "modelo": "gpt-4o-mini",
+    "url": "",
+    "modelo": "",
     "archivo_prompt": "prompt_ia.txt",
     "renombrar": true,
     "idioma_notas": "video"

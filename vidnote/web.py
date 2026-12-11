@@ -1,5 +1,4 @@
 """Interfaz web del cuaderno. Corre en tu PC y se abre desde cualquier equipo de tu red local."""
-import hashlib
 import ipaddress
 import io
 import json
@@ -18,7 +17,7 @@ from pathlib import Path
 import markdown
 from flask import Flask, Response, abort, jsonify, make_response, request, send_file
 
-from . import categorias, config, cuaderno, ia, pipeline, sistema, transcripcion
+from . import categorias, config, cuaderno, ia, pipeline, seguridad, sistema, transcripcion
 from .notas import sin_tildes
 
 app = Flask(__name__)
@@ -30,12 +29,7 @@ ETAPAS = (("Descargando", 5), ("Preparando", 18), ("Transcribiendo", 45), ("Orga
 
 
 # ---------- seguridad basica ----------
-def _hash_pin(pin):
-    return hashlib.sha256(("cuaderno:" + pin).encode()).hexdigest()
-
-
 _IP_CACHE = {"t": 0, "hosts": set()}
-_INTENTOS = {}  # ip -> (fallos, bloqueado_hasta)
 
 
 def _hosts_permitidos():
@@ -80,7 +74,7 @@ def _proteger():
     pin = str(cfg.get("pin") or "")
     if request.method != "GET" and request.headers.get("X-Cuaderno") != "1" and request.path != "/entrar":
         abort(403)  # evita que otra pagina abierta en tu navegador mande acciones al cuaderno
-    if pin and request.path != "/entrar" and request.cookies.get("cv_pin") != _hash_pin(pin):
+    if pin and request.path != "/entrar" and not seguridad.sesion_valida(request.cookies.get("cv_sesion")):
         if request.path.startswith("/api/"):
             abort(401)
         return Response(_LOGIN, mimetype="text/html")
@@ -98,26 +92,56 @@ def _cabeceras(r):
 
 
 _LOGIN = """<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
-<title>Cuaderno</title><body style="font-family:system-ui;display:grid;place-items:center;height:90vh;background:#0f1720;color:#eee">
-<form onsubmit="event.preventDefault();fetch('/entrar',{method:'POST',headers:{'X-Cuaderno':'1','Content-Type':'application/json'},
-body:JSON.stringify({pin:this.pin.value})}).then(r=>r.ok?location.reload():alert('PIN incorrecto'))">
-<h2>Vidnote</h2><input name=pin type=password placeholder="PIN" autofocus style="padding:.6rem;font-size:1rem">
-<button style="padding:.6rem 1rem;font-size:1rem">Entrar</button></form></body>"""
+<title>Vidnote</title><body style="font-family:system-ui;display:grid;place-items:center;min-height:90vh;background:#0f1720;color:#eee">
+<form id=f style="text-align:center"><h2>Vidnote</h2>
+<input name=pin type=password placeholder="PIN" autocomplete="current-password" autofocus style="padding:.6rem;font-size:1rem">
+<button style="padding:.6rem 1rem;font-size:1rem">Entrar</button><p id=m style="color:#f88;min-height:1.4em"></p></form>
+<script>f.onsubmit=async e=>{e.preventDefault();m.textContent="";
+const r=await fetch('/entrar',{method:'POST',headers:{'X-Cuaderno':'1','Content-Type':'application/json'},body:JSON.stringify({pin:f.pin.value})});
+if(r.ok)return location.reload();
+if(r.status==429){const s=+r.headers.get('Retry-After')||60;m.textContent='Demasiados intentos. Espera '+(s>=120?Math.ceil(s/60)+' minutos':s+' segundos')+'.'}
+else m.textContent='PIN incorrecto.';f.pin.value=''}</script></body>"""
 
 
 @app.route("/entrar", methods=["POST"])
 def entrar():
-    pin = str(config.cargar().get("pin") or "")
-    fallos, hasta = _INTENTOS.get(request.remote_addr, (0, 0))
-    if hasta > time.time():
-        abort(429)  # demasiados intentos: espera un minuto
-    if request.headers.get("X-Cuaderno") != "1" or not pin or (request.json or {}).get("pin") != pin:
-        fallos += 1
-        _INTENTOS[request.remote_addr] = (fallos, time.time() + 60 if fallos >= 5 else 0)
+    guardado = str(config.cargar().get("pin") or "")
+    ip = request.remote_addr or "?"
+    espera = seguridad.espera_restante(ip)
+    if espera:
+        r = make_response("espera", 429)
+        r.headers["Retry-After"] = str(espera)
+        return r
+    pin = str((request.json or {}).get("pin") or "")
+    if request.headers.get("X-Cuaderno") != "1" or not seguridad.verificar_pin(pin, guardado):
+        seguridad.registrar_fallo(ip)
         abort(403)
-    _INTENTOS.pop(request.remote_addr, None)
+    seguridad.registrar_acierto(ip)
+    if seguridad.es_plano(guardado):  # PIN de una version anterior: se guarda cifrado desde ahora
+        config.guardar_local({"pin": seguridad.hashear_pin(pin)})
     r = make_response("ok")
-    r.set_cookie("cv_pin", _hash_pin(pin), httponly=True, samesite="Lax", max_age=60 * 60 * 24 * 90)
+    _poner_cookie(r, seguridad.nueva_sesion())
+    return r
+
+
+def _poner_cookie(resp, token):
+    resp.set_cookie("cv_sesion", token, httponly=True, samesite="Strict", secure=request.is_secure,
+                    max_age=seguridad.VIDA_SESION)
+
+
+@app.route("/salir", methods=["POST"])
+def salir():
+    seguridad.cerrar_sesion(request.cookies.get("cv_sesion"))
+    r = make_response("ok")
+    r.delete_cookie("cv_sesion")
+    return r
+
+
+@app.route("/api/sesion/cerrar-todas", methods=["POST"])
+def api_cerrar_todas():
+    seguridad.cerrar_todas()
+    r = make_response(jsonify(ok=True))
+    r.delete_cookie("cv_sesion")
     return r
 
 
@@ -303,7 +327,7 @@ def api_nota():
     ruta = _ruta_nota(request.args["archivo"])
     md = ruta.read_text(encoding="utf-8")
     d = next((x for x in cuaderno.listar(_carpeta()) if x["archivo"] == request.args["archivo"]), {})
-    return jsonify(md=md, html=render_md(md), meta=d)
+    return jsonify(md=md, html=render_md(md), meta=d, comentarios=cuaderno.comentarios(_carpeta(), request.args["archivo"]))
 
 
 @app.route("/api/nota", methods=["PUT"])
@@ -319,8 +343,65 @@ def api_guardar_nota():
 @app.route("/api/nota", methods=["DELETE"])
 def api_borrar_nota():
     _ruta_nota(request.args["archivo"])
-    cuaderno.eliminar(_carpeta(), request.args["archivo"])
+    pid = cuaderno.eliminar(_carpeta(), request.args["archivo"])
+    return jsonify(ok=True, id=pid)
+
+
+@app.route("/api/papelera")
+def api_papelera():
+    return jsonify(cuaderno.listar_papelera(_carpeta()))
+
+
+@app.route("/api/papelera/restaurar", methods=["POST"])
+def api_restaurar():
+    try:
+        archivo = cuaderno.restaurar(_carpeta(), str((request.json or {}).get("id", "")))
+    except KeyError:
+        abort(404)
+    return jsonify(ok=True, archivo=archivo)
+
+
+@app.route("/api/papelera", methods=["DELETE"])
+def api_vaciar_papelera():
+    try:
+        cuaderno.vaciar_papelera(_carpeta(), request.args.get("id"))
+    except KeyError:
+        abort(400)
     return jsonify(ok=True)
+
+
+@app.route("/api/nota/meta", methods=["POST"])
+def api_meta():
+    d = request.json or {}
+    _ruta_nota(d.get("archivo", ""))
+    return jsonify(cuaderno.actualizar_meta(_carpeta(), d["archivo"], d))
+
+
+@app.route("/api/nota/comentario", methods=["POST"])
+def api_comentario():
+    d = request.json or {}
+    _ruta_nota(d.get("archivo", ""))
+    if d.get("accion") not in ("agregar", "editar", "borrar"):
+        abort(400)
+    return jsonify(comentarios=cuaderno.comentar(_carpeta(), d["archivo"], d["accion"], d.get("id"), d.get("texto", "")))
+
+
+@app.route("/api/unir", methods=["POST"])
+def api_unir():
+    d = request.json or {}
+    archivos = d.get("archivos")
+    titulo = str(d.get("titulo") or "").strip()[:200]
+    cat = str(d.get("categoria") or "").strip()
+    if not (isinstance(archivos, list) and 2 <= len(archivos) <= 30 and all(isinstance(a, str) for a in archivos)) \
+            or not titulo or not cat or len(cat) > 60:
+        abort(400)
+    for a in archivos:
+        _ruta_nota(a)
+    try:
+        nuevo = cuaderno.unir(_carpeta(), archivos, titulo, cat, bool(d.get("papelera", True)))
+    except (KeyError, ValueError):
+        abort(400)
+    return jsonify(archivo=nuevo)
 
 
 @app.route("/api/nota/categoria", methods=["POST"])
@@ -344,12 +425,16 @@ def api_buscar():
         txt = (carpeta / d["archivo"]).read_text(encoding="utf-8")
         plano = sin_tildes(txt)
         i = plano.find(q)
-        en_meta = q in sin_tildes(d["titulo"] + " " + " ".join(d["palabras"]) + " " + d["categoria"])
-        if i < 0 and not en_meta:
+        en_meta = q in sin_tildes(d["titulo"] + " " + " ".join(d["palabras"]) + " " + d["categoria"] + " " + " ".join(d["mis_etiquetas"]))
+        coment = next((c["texto"] for c in cuaderno.comentarios(carpeta, d["archivo"]) if q in sin_tildes(c["texto"])), "") \
+            if d["n_comentarios"] else ""
+        if i < 0 and not en_meta and not coment:
             continue
         frag = ""
         if i >= 0:  # sin_tildes conserva el largo, asi que el indice sirve en el texto original
             frag = txt[max(0, i - 60): i + 120].replace("\n", " ")
+        elif coment:
+            frag = "💬 " + coment[:160]
         res.append({"archivo": d["archivo"], "fragmento": frag, "en_titulo": en_meta})
     return jsonify(res)
 
@@ -357,16 +442,34 @@ def api_buscar():
 # ---------- API: enlaces y progreso ----------
 @app.route("/api/enlaces", methods=["POST"])
 def api_enlaces():
-    nuevos = 0
-    for linea in (request.json.get("texto") or "").splitlines():
+    """Pone enlaces en la cola. Los que ya estan guardados (o ya van en la cola) se devuelven aparte, salvo con forzar."""
+    d = request.json or {}
+    forzar = bool(d.get("forzar"))
+    guardadas = cuaderno.notas_por_url(_carpeta())
+    en_cola = {cuaderno.normalizar_url(t["url"]): t for t in TRABAJOS.values() if not t.get("error")}
+    nuevos, repetidos, vistos = 0, [], set()
+    for linea in (d.get("texto") or "").splitlines():
         url = linea.strip()
-        if url.startswith(("http://", "https://")):
-            id_ = uuid.uuid4().hex[:8]
-            TRABAJOS[id_] = {"id": id_, "url": url, "estado": "En cola", "pct": 0, "t": time.time()}
-            _FILA.put(id_)
-            nuevos += 1
+        if not url.startswith(("http://", "https://")):
+            continue
+        clave = cuaderno.normalizar_url(url)
+        if not forzar:
+            if clave in vistos:
+                continue
+            vistos.add(clave)
+            previa = guardadas.get(clave)
+            if previa:
+                repetidos.append({"url": url, "titulo": previa["titulo"], "archivo": previa["archivo"], "donde": "cuaderno"})
+                continue
+            if clave in en_cola:
+                repetidos.append({"url": url, "titulo": en_cola[clave].get("url"), "archivo": "", "donde": "cola"})
+                continue
+        id_ = uuid.uuid4().hex[:8]
+        TRABAJOS[id_] = {"id": id_, "url": url, "estado": "En cola", "pct": 0, "t": time.time()}
+        _FILA.put(id_)
+        nuevos += 1
     _guardar_cola()
-    return jsonify(nuevos=nuevos)
+    return jsonify(nuevos=nuevos, repetidos=repetidos)
 
 
 @app.route("/api/trabajos")
@@ -422,8 +525,8 @@ def api_ajustes():
     c = config.cargar()
     i = c["ia"]
     return jsonify(modelo_whisper=c["modelo_whisper"], modelos=MODELOS, idioma=c["idioma"],
-                   acceso=c.get("acceso", "solo_pc"), pin=bool(c.get("pin")), puerto=c.get("puerto", 5055),
-                   ip=_ip_local(), ip_tailscale=_ip_tailscale(), cookies_navegador=c.get("cookies_navegador", ""), guardar_audio=bool(c.get("guardar_audio", False)),
+                   acceso=c.get("acceso", "solo_pc"), pin=bool(c.get("pin")), pin_min=seguridad.MIN_PIN, cifrado=request.is_secure, puerto=c.get("puerto", 5055),
+                   ip=_ip_local(), ip_vpn=_ip_tailscale(), cookies_navegador=c.get("cookies_navegador", ""), guardar_audio=bool(c.get("guardar_audio", False)),
                    tema=c.get("tema", "cyber-lineas"), acento=c.get("acento", ""), fondo=c.get("fondo", ""), efectos=c.get("efectos", True),
                    dispositivo="cuda" if c.get("dispositivo") == "cuda" else "cpu", gpu=transcripcion.diagnostico(c.get("dispositivo", "cpu")),
                    ia={"modo": i.get("modo", "ninguna"), "url": i.get("url", ""), "modelo": i.get("modelo", ""),
@@ -457,9 +560,13 @@ def api_guardar_ajustes():
     if d.get("cookies_navegador") in ("", "chrome", "firefox", "edge", "safari", "brave"):
         cambios["cookies_navegador"] = d["cookies_navegador"]
     if isinstance(d.get("pin"), str):
-        if d["pin"] and not 4 <= len(d["pin"]) <= 40:
-            return jsonify(error="El PIN debe tener entre 4 y 40 caracteres."), 400
-        cambios["pin"] = d["pin"]
+        if d["pin"]:
+            err = seguridad.validar_pin(d["pin"])
+            if err:
+                return jsonify(error=err), 400
+            cambios["pin"] = seguridad.hashear_pin(d["pin"])
+        else:
+            cambios["pin"] = ""
     pin_final = cambios.get("pin", actual.get("pin", ""))
     if d.get("acceso") in ("red_local", "solo_pc"):
         cambios["acceso"] = d["acceso"]
@@ -490,7 +597,14 @@ def api_guardar_ajustes():
     cambio_acceso = "acceso" in cambios and cambios["acceso"] != actual.get("acceso", "solo_pc")
     if cambio_acceso:
         threading.Thread(target=sistema.reiniciar, daemon=True).start()  # la direccion de escucha se fija al arrancar
-    return jsonify(ok=True, reinicia=cambio_acceso, espera=cambio_acceso and hay_trabajo_activo())
+    resp = make_response(jsonify(ok=True, reinicia=cambio_acceso, espera=cambio_acceso and hay_trabajo_activo()))
+    if "pin" in cambios:  # PIN nuevo o quitado: se cierran las sesiones abiertas en otros dispositivos
+        seguridad.cerrar_todas()
+        if cambios["pin"]:
+            _poner_cookie(resp, seguridad.nueva_sesion())  # este dispositivo sigue dentro
+        else:
+            resp.delete_cookie("cv_sesion")
+    return resp
 
 
 @app.route("/api/ia/probar", methods=["POST"])
@@ -618,15 +732,21 @@ def api_exportar():
     if formato == "md":
         partes = []
         for d in sorted(cuaderno.listar(carpeta), key=lambda x: (x["categoria"], x["fecha"])):
-            partes.append((carpeta / d["archivo"]).read_text(encoding="utf-8"))
+            partes.append(cuaderno.con_comentarios((carpeta / d["archivo"]).read_text(encoding="utf-8"),
+                                                   cuaderno.comentarios(carpeta, d["archivo"])))
         r = Response("\n\n---\n\n".join(partes), mimetype="text/markdown")
         r.headers["Content-Disposition"] = "attachment; filename=cuaderno-completo.md"
         return r
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        coment = {d["archivo"]: d.get("comentarios") for d in cuaderno.leer_indice(carpeta) if d.get("comentarios")}
         for f in sorted(carpeta.rglob("*")):
-            if f.is_file() and f.suffix in (".md", ".txt"):
-                z.write(f, f.relative_to(carpeta).as_posix())
+            rel = f.relative_to(carpeta).as_posix()
+            if f.is_file() and f.suffix in (".md", ".txt") and not any(p.startswith(".") for p in f.relative_to(carpeta).parts):
+                if rel in coment:
+                    z.writestr(rel, cuaderno.con_comentarios(f.read_text(encoding="utf-8"), coment[rel]))
+                else:
+                    z.write(f, rel)
     buf.seek(0)
     return send_file(buf, mimetype="application/zip", as_attachment=True, download_name="cuaderno.zip")
 
@@ -634,7 +754,10 @@ def api_exportar():
 @app.route("/api/exportar/nota")
 def api_exportar_nota():
     ruta = _ruta_nota(request.args["archivo"])
-    return send_file(ruta, mimetype="text/markdown", as_attachment=True, download_name=ruta.name)
+    r = Response(cuaderno.con_comentarios(ruta.read_text(encoding="utf-8"), cuaderno.comentarios(_carpeta(), request.args["archivo"])),
+                 mimetype="text/markdown")
+    r.headers["Content-Disposition"] = f'attachment; filename="{ruta.name}"'
+    return r
 
 
 bandeja_activa = False
