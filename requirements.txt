@@ -1,0 +1,9 @@
+yt-dlp
+faster-whisper
+av<19
+yake
+flask
+markdown
+waitress
+pystray
+Pillow

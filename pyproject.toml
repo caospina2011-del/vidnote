@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "vidnote"
+version = "0.1.0"
+description = "Convierte enlaces de video en notas organizadas. Todo corre en tu equipo."
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.10"
+dynamic = ["dependencies"]
+
+[project.scripts]
+vidnote = "vidnote.__main__:main"
+
+[tool.setuptools]
+packages = ["vidnote"]
+
+[tool.setuptools.package-data]
+vidnote = ["static/*", "datos/*"]
+
+[tool.setuptools.dynamic]
+dependencies = { file = ["requirements.txt"] }

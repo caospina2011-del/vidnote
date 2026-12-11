@@ -1,0 +1,24 @@
+{
+  "idioma": "auto",
+  "modelo_whisper": "small",
+  "carpeta_cuaderno": "cuaderno",
+  "cookies_navegador": "",
+  "guardar_audio": false,
+  "resumen_frases_max": 10,
+  "ia": {
+    "modo": "ninguna",
+    "url": "https://api.openai.com/v1",
+    "modelo": "gpt-4o-mini",
+    "archivo_prompt": "prompt_ia.txt",
+    "renombrar": true,
+    "idioma_notas": "video"
+  },
+  "acceso": "solo_pc",
+  "puerto": 5055,
+  "pin": "",
+  "dispositivo": "cpu",
+  "tema": "cyber-lineas",
+  "acento": "",
+  "fondo": "",
+  "efectos": true
+}

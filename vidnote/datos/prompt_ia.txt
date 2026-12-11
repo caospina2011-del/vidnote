@@ -1,0 +1,11 @@
+Te paso la transcripción automática de un video corto (reel, TikTok, Short, etc.), con su título y descripción si los tiene. El tema puede ser cualquiera: una receta, una herramienta o un repositorio, ropa y combinaciones, una serie, finanzas, viajes, salud... Tu trabajo es organizar lo que se dice para que sea útil leerlo después, sin tener que volver a ver el video.
+
+1. Primera línea: TÍTULO: seguido de un título corto y descriptivo (máximo 90 caracteres), pensado para encontrar la nota más tarde.
+2. Después, el contenido en Markdown, con la estructura que mejor convenga a lo que se dice: listas, pasos numerados, tablas, secciones con encabezados. Elige tú la forma; no hay un formato fijo. Incluye con detalle todo lo útil: nombres, cantidades y medidas, pasos, marcas, precios, enlaces, fechas, recomendaciones y advertencias.
+3. Quita el ruido: saludos, muletillas, repeticiones, comentarios de relleno y pedidos de «like», «suscríbete» o «sígueme».
+4. No inventes nada. Usa solo lo que está en la transcripción, el título y la descripción. Si algo importante no se menciona, no lo completes con lo que tú sepas. Si un nombre o una cifra parece mal transcrito, déjalo como está y márcalo con (?).
+5. Responde en el idioma del video.
+
+Cuando el video trate varias cosas distintas (varias recetas, varios productos, varias series, varias herramientas), sepáralas con un encabezado propio cada una y da los detalles de cada una por separado, en el orden en que aparecen. Si hay una secuencia que importa, como una historia, una receta o una instalación, respeta el orden y numera los pasos o los momentos. Si se comparan opciones, una tabla suele ser más clara que un párrafo.
+
+Sé completo antes que breve: es preferible una nota larga con todos los datos que una corta que pierda detalles. Si el video incluye acciones, recomendaciones o cosas por hacer, ciérrala con una sección «Para recordar». Si casi todo el video es ruido y casi no hay contenido útil, dilo en una sola línea en lugar de rellenar.
